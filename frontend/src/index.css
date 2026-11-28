@@ -567,3 +567,47 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* ─── Trip panel ─── */
+.trip-panel {
+  width: 340px;
+  min-width: 340px;
+  height: 100vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 24px 20px;
+  border-left: 1px solid var(--border-default);
+  background: var(--bg-sidebar);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  font-size: 13px;
+}
+.trip-label { font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-tertiary); }
+.trip-title { font-family: var(--font-heading); font-size: 22px; font-weight: 600; margin: 4px 0 2px; }
+.trip-heading { font-size: 13px; font-weight: 600; margin: 0; }
+.trip-muted { color: var(--text-secondary); font-size: 12px; margin: 0; }
+.trip-section { display: flex; flex-direction: column; gap: 10px; }
+.trip-option { border: 1px solid var(--border-default); background: var(--bg-surface); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.trip-option.best { border-color: var(--accent); background: var(--accent-dim); }
+.trip-option-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.trip-option-mode { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+.trip-option-meta { display: flex; flex-wrap: wrap; gap: 14px; color: var(--text-secondary); }
+.trip-option-meta strong { color: var(--text-primary); }
+.trip-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: #04130c; background: var(--accent); padding: 3px 8px; border-radius: 999px; }
+.trip-bar { height: 6px; border-radius: 3px; background: var(--border-default); overflow: hidden; }
+.trip-bar > div { height: 100%; border-radius: 3px; background: var(--text-tertiary); }
+.trip-option.best .trip-bar > div { background: var(--accent); }
+.trip-weather { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 12px; background: var(--bg-surface); }
+.trip-weather-title { font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+.trip-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.trip-chip { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border-default); color: var(--text-secondary); }
+.trip-chip.eco { border-color: var(--accent); color: var(--accent); }
+.trip-facts { border-top: 1px solid var(--border-default); padding-top: 14px; color: var(--text-secondary); }
+.trip-facts summary { cursor: pointer; font-weight: 600; color: var(--text-primary); }
+.trip-facts ul { margin: 10px 0 0; padding-left: 18px; line-height: 1.8; }
+
+/* shortcut: the panel is hidden on narrow screens; add a toggle if it is needed there */
+@media (max-width: 1100px) {
+  .trip-panel { display: none; }
+}

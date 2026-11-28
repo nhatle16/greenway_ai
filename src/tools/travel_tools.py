@@ -223,7 +223,10 @@ def _get_flights_impl(
         # Duffel returns offers unordered, so sort cheapest first before trimming
         offers = sorted(offers, key=lambda o: float(o.get("total_amount") or "inf"))
 
-        for offer in offers[:max_results]:
+        for offer in offers:
+            # Trim here, not by slicing, so skipped offers don't use up result slots
+            if len(flights) >= max_results:
+                break
             owner_airline = offer.get("owner", {}).get("name", "Unknown")
             total_amount = offer.get("total_amount", "0")
             total_currency = offer.get("total_currency", "USD")
@@ -297,7 +300,7 @@ def _resolve_to_iata(location: str) -> dict[str, Any]:
         if not isinstance(coords, dict) or "lat" not in coords or "lng" not in coords:
             return {"error": f"Could not geocode location string: '{location}'."}
 
-    except Exception:
+    except Exception:  # noqa: BLE001
         # Never include the exception text: geocoding URLs contain the API key
         return {"error": f"Geocoding failed for '{location}'."}
 

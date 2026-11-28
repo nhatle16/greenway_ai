@@ -29,3 +29,5 @@ __pycache__/
 # LangGraph local runtime state & API build artifacts
 .langgraph_api/
 .langgraph/
+*.sqlite-wal
+*.sqlite-shm

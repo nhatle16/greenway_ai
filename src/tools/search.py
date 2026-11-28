@@ -1,6 +1,6 @@
-from tavily import TavilyClient
-from langchain.tools import tool
 from dotenv import load_dotenv
+from langchain.tools import tool
+from tavily import TavilyClient
 
 load_dotenv()
 

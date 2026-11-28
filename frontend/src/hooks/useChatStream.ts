@@ -6,7 +6,7 @@ const ACTIVE_THREAD_KEY = 'greenway_active_thread_id';
 const USER_ID_KEY = 'greenway_user_id';
 
 /** Stable per-browser id so the backend keeps each user's long-term facts separate. */
-function getUserId(): string {
+export function getUserId(): string {
   let id = localStorage.getItem(USER_ID_KEY);
   if (!id) {
     id = crypto.randomUUID();
