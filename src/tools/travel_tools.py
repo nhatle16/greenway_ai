@@ -300,7 +300,7 @@ def _resolve_to_iata(location: str) -> dict[str, Any]:
         if not isinstance(coords, dict) or "lat" not in coords or "lng" not in coords:
             return {"error": f"Could not geocode location string: '{location}'."}
 
-    except Exception:
+    except Exception:  # noqa: BLE001
         # Never include the exception text: geocoding URLs contain the API key
         return {"error": f"Geocoding failed for '{location}'."}
 

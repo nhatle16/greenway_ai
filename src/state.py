@@ -3,6 +3,7 @@ from typing import Annotated, TypedDict
 from langchain_core.messages import AnyMessage
 from langgraph.graph.message import add_messages
 
+
 def merge_dicts(old: dict | None, new: dict | None) -> dict:
     """Merge partial updates so parallel tool calls combine instead of colliding."""
     merged = {**(old or {})}

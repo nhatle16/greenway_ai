@@ -167,7 +167,7 @@ async def chat_stream(request: ChatRequest):
             done_payload = json.dumps({"type": "done", "thread_id": thread_id})
             yield f"data: {done_payload}\n\n"
                 
-        except Exception:  # noqa: BLE001
+        except Exception:
             # Full details stay in server logs; the client gets a generic message
             logger.exception("Agent stream failed")
             error_payload = json.dumps({"type": "error", "detail": "Something went wrong. Please try again."})
