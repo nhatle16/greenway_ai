@@ -4,7 +4,7 @@ import logging
 from uuid import uuid4
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from langgraph.checkpoint.memory import InMemorySaver
@@ -56,6 +56,19 @@ async def health_check():
         "status": "ok",
         "service": "greenway_ai",
         "version": "1.0.0"
+    }
+
+
+@app.get("/api/threads/{thread_id}/state")
+async def thread_state(thread_id: str, user_id: str = Query(default="default_user", min_length=1, max_length=64)):
+    """Trip panel data: the thread's trip context plus the user's long-term facts."""
+    snapshot = await agent.aget_state({"configurable": {"thread_id": thread_id}})
+    values = snapshot.values or {}
+    # shortcut: returns at most 100 facts, same cap as get_user_facts
+    items = await agent.store.asearch(("users", user_id), limit=100)
+    return {
+        **{key: values.get(key) for key in ("user_location", "preferences", "active_trip", "weather_context")},
+        "facts": {item.key: item.value["value"] for item in items if "value" in item.value},
     }
 
 

@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
-import { useChatStream } from './hooks/useChatStream';
+import { useChatStream, getUserId } from './hooks/useChatStream';
+import { TripPanel } from './components/TripPanel';
 import { Sidebar } from './components/Sidebar';
 import { ChatMessage } from './components/ChatMessage';
 import { ChatInput } from './components/ChatInput';
@@ -96,6 +97,13 @@ export function App() {
           showSuggestions={!hasMessages}
         />
       </div>
+
+      <TripPanel
+        threadId={activeThreadId}
+        userId={getUserId()}
+        messages={activeSession?.messages ?? []}
+        isStreaming={isStreaming}
+      />
     </div>
   );
 }
