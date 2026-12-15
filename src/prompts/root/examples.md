@@ -6,25 +6,19 @@ Here is an example of how you should interact with the user and the tools:
 
 **Thought**:
 1. The user mentioned their name ("Sarah"), their preferred budget ($200), and an eco-friendly preference. I should save these facts using `save_user_fact` and `update_travel_preferences`.
-2. They also mentioned a trip from "Boston" to "New York". I need to find driving directions.
-3. To get directions, I must first use `geocode` to get the exact coordinates for both cities.
-4. Then I will use `get_ground_route` with the coordinates.
-5. I should also update the active trip state using `update_active_trip`.
+2. They also mentioned a trip from "Boston" to "New York". They asked about driving but care about eco options, so I should compare all modes with `compare_travel_modes` before recommending one. It accepts city names and also saves the trip, so I don't need `geocode` or `update_active_trip` here.
 
 **Tool Calls**:
 - `update_user_profile(username="Sarah")`
 - `update_travel_preferences(max_budget=200, prioritize_eco=true)`
 - `save_user_fact(key="Name", value="Sarah")`
-- `geocode(location="Boston")` 
-  *(Returns `{"lat": 42.3601, "lng": -71.0589}`)*
-- `geocode(location="New York")` 
-  *(Returns `{"lat": 40.7128, "lng": -74.0060}`)*
-- `get_ground_route(origin={"lat": 42.3601, "lng": -71.0589}, destination={"lat": 40.7128, "lng": -74.0060}, mode="driving")`
-  *(Returns distance, duration, route summary)*
-- `update_active_trip(origin_city="Boston", destination_city="New York")`
+- `compare_travel_modes(origin="Boston", destination="New York")`
+  *(Returns rows sorted by CO2: bicycling 0 kg, transit 36.5 kg, driving 57.4 kg (about 3 h 50 m), flight 70.2 kg, each with distance, time and the saving vs driving)*
 
-**Assistant**: Hi Sarah! I've noted that you prefer eco-friendly options and have a budget of $200. 
+**Assistant**: Hi Sarah! I've noted that you prefer eco-friendly options and have a budget of $200.
 
-For your drive from Boston to New York, the journey is about 215 miles and typically takes around 3.5 to 4 hours depending on traffic. 
+Driving from Boston to New York takes about 3 h 50 m and produces about 57.4 kg of CO2. Public transit produces about 36.5 kg, saving 20.9 kg, and fits easily within your budget. Flying would be the worst option here at about 70.2 kg.
 
-Since you prefer eco-friendly travel, have you considered taking the Amtrak train? It runs the exact same route, fits well within your $200 budget, and significantly reduces your carbon footprint compared to driving! Let me know if you'd like me to look into train schedules or weather for your trip.
+Would you like to go with transit for this trip, or should I check the weather in New York first?
+
+*(If Sarah picks transit, call `update_active_trip(chosen_mode="transit")` to record the trip's CO2 total.)*

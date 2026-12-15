@@ -91,20 +91,27 @@ def update_active_trip(
     origin_country: str | None = None,
     destination_city: str | None = None,
     destination_country: str | None = None,
-    total_carbon_emission_kg: float | None = None,
+    chosen_mode: str | None = None,
 ) -> Command:
-    """Updates the user's active trip details. Provide only the fields that need updating."""
+    """Updates the user's active trip details. Provide only the fields that need updating.
+
+    chosen_mode is the travel mode the user picked ('driving', 'transit', 'bicycling' or 'flight');
+    its CO2 total is taken from the last compare_travel_modes result.
+    """
     updates = _given(
         origin=_given(city=origin_city, country=origin_country) or None,
         destination=_given(city=destination_city, country=destination_country) or None,
-        total_carbon_emission_kg=total_carbon_emission_kg,
     )
+    msg = "Successfully updated active trip." if updates else "No active trip updates were provided."
 
-    msg = (
-        "Successfully updated active trip."
-        if updates
-        else "No active trip updates were provided."
-    )
+    if chosen_mode:
+        options = ((runtime.state or {}).get("active_trip") or {}).get("options") or []
+        row = next((o for o in options if o.get("mode") == chosen_mode), None)
+        if row is None:
+            msg = f"No CO2 figure for '{chosen_mode}'. Call compare_travel_modes for this trip first."
+        else:
+            updates.update(chosen_mode=chosen_mode, total_carbon_emission_kg=row["co2_kg"])
+            msg = f"Successfully updated active trip: {chosen_mode}, {row['co2_kg']} kg CO2."
 
     return Command(
         update={

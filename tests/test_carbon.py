@@ -1,0 +1,98 @@
+import json
+
+import pytest
+
+from src.tools.carbon import compare_travel_modes, emission_kg, great_circle_km
+from src.tools.state_tools import update_active_trip
+
+SASKATOON = {"status": "OK", "results": [{"geometry": {"location": {"lat": 52.0, "lng": -106.0}}}]}
+REGINA = {"status": "OK", "results": [{"geometry": {"location": {"lat": 50.0, "lng": -106.0}}}]}
+NEARBY = {"status": "OK", "results": [{"geometry": {"location": {"lat": 52.1, "lng": -106.0}}}]}
+
+
+def route(meters, seconds):
+    return {"routes": [{"distanceMeters": meters, "duration": f"{seconds}s"}]}
+
+
+def test_great_circle_one_degree_of_latitude():
+    # 2 * pi * 6371 / 360 = 111.19 km
+    assert great_circle_km({"lat": 0, "lng": 0}, {"lat": 1, "lng": 0}) == pytest.approx(111.19, abs=0.01)
+
+
+@pytest.mark.parametrize("mode, km, expected", [
+    ("driving", 100, 16.6),     # 100 * 0.16591
+    ("transit", 100, 10.2),     # 100 * 0.10151
+    ("bicycling", 100, 0.0),
+    ("flight", 222.4, 51.0),    # domestic band: 222.4 * 0.22928 = 50.99
+    ("flight", 1000, 127.9),    # short-haul band: 1000 * 0.12786
+    ("flight", 5000, 764.1),    # long-haul band: 5000 * 0.15282
+])
+def test_emission_kg(mode, km, expected):
+    assert emission_kg(mode, km) == expected
+
+
+def test_compare_builds_rows_and_saves_trip(http, run_tools):
+    http("get", SASKATOON, REGINA)
+    # driving, transit (no route: skipped), bicycling
+    calls = http("post", route(240_000, 9000), {}, route(250_000, 54000))
+    result = run_tools(
+        [compare_travel_modes],
+        [("compare_travel_modes", {"origin": "Saskatoon", "destination": "Regina"})],
+        state={"active_trip": {"origin": {"city": "Old", "country": "FR"}, "total_carbon_emission_kg": 9.9}},
+    )
+    assert [c[1]["json"]["travelMode"] for c in calls] == ["DRIVE", "TRANSIT", "BICYCLE"]
+
+    rows = json.loads(result["messages"][-1].content)["options"]
+    # 2 degrees of latitude = 222.4 km great circle, domestic flight band
+    assert rows == [
+        {"mode": "bicycling", "distance_km": 250.0, "duration_minutes": 900, "co2_kg": 0.0, "saving_vs_driving_kg": 39.8},
+        {"mode": "driving", "distance_km": 240.0, "duration_minutes": 150, "co2_kg": 39.8, "saving_vs_driving_kg": 0.0},
+        {"mode": "flight", "distance_km": 222.4, "duration_minutes": None, "co2_kg": 51.0, "saving_vs_driving_kg": -11.2},
+    ]
+    trip = result["active_trip"]
+    assert trip["origin"] == {"city": "Saskatoon", "country": None}
+    assert trip["options"] == rows
+    assert trip["total_carbon_emission_kg"] is None  # the old trip's total is cleared
+
+
+def test_compare_skips_flight_for_short_trips(http):
+    from src.tools.carbon import _compare_impl
+
+    http("get", SASKATOON, NEARBY)
+    http("post", route(12_000, 900), {}, {})
+    result = _compare_impl("Saskatoon", "Nearby")
+    assert [o["mode"] for o in result["options"]] == ["driving"]
+
+
+def test_compare_without_driving_has_no_saving(http):
+    from src.tools.carbon import _compare_impl
+
+    http("get", SASKATOON, REGINA)
+    http("post", {}, route(240_000, 9000), {})
+    result = _compare_impl("Saskatoon", "Regina")
+    assert {o["mode"] for o in result["options"]} == {"transit", "flight"}
+    assert all(o["saving_vs_driving_kg"] is None for o in result["options"])
+
+
+def test_compare_reports_geocode_failure(http):
+    from src.tools.carbon import _compare_impl
+
+    http("get", SASKATOON, {"status": "ZERO_RESULTS", "results": []})
+    assert "Could not locate 'Atlantis'" in _compare_impl("Saskatoon", "Atlantis")["error"]
+
+
+def test_chosen_mode_takes_co2_from_comparison(run_tools):
+    rows = [{"mode": "transit", "co2_kg": 24.4}, {"mode": "driving", "co2_kg": 39.8}]
+    result = run_tools(
+        [update_active_trip],
+        [("update_active_trip", {"chosen_mode": "transit"})],
+        state={"active_trip": {"options": rows}},
+    )
+    assert result["active_trip"]["chosen_mode"] == "transit"
+    assert result["active_trip"]["total_carbon_emission_kg"] == 24.4
+
+
+def test_chosen_mode_without_comparison_is_refused(run_tools):
+    result = run_tools([update_active_trip], [("update_active_trip", {"chosen_mode": "flight"})])
+    assert "total_carbon_emission_kg" not in (result.get("active_trip") or {})
+    assert "compare_travel_modes" in result["messages"][-1].content

@@ -37,7 +37,9 @@ class TripState(TypedDict, total=False):
     origin: UserLocation | None
     destination: UserLocation | None
     travel_preferences: TravelPreferences | None
-    total_carbon_emission_kg: float | None
+    options: list[dict] | None              # rows from compare_travel_modes; a list, so the reducer replaces it
+    chosen_mode: str | None
+    total_carbon_emission_kg: float | None  # set from the chosen mode's row, never by the model
 
 
 # Weather Context Schema

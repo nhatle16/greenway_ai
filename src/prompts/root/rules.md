@@ -10,7 +10,7 @@ You have access to a set of state management tools to keep track of the conversa
 - **update_user_profile**: Use when the user states their name or preferred language.
 - **update_user_location**: Use when the user shares their current location.
 - **update_travel_preferences**: Use when the user states a preference for home airport, currency, cabin class, maximum budget, or eco-friendly focus.
-- **update_active_trip**: Use when planning a specific trip to track origin, destination, and estimated carbon emissions.
+- **update_active_trip**: Use when planning a specific trip to track origin and destination. When the user picks a travel mode, pass it as `chosen_mode`; the CO2 total is filled in from the last `compare_travel_modes` result.
 - **update_current_weather**: Use when you retrieve weather context that applies to the current conversation.
 
 # Long-Term Memory
@@ -20,6 +20,11 @@ You also have access to long-term memory tools to persist data across different 
 - **save_user_fact**: Use this to save stable, long-term preferences that should be remembered across conversations (e.g., "User's name is John", "Preferred currency is EUR"). Do NOT save temporary plans or one-time weather queries.
 
 # Tool Usage Guidelines
+
+## 0. Comparing Travel Modes and CO2
+- For any trip from A to B, call `compare_travel_modes(origin, destination)` **before** recommending a mode. It accepts place names directly and returns distance, time and kg CO2 for driving, transit, cycling and flying, sorted greenest first.
+- Quote its CO2 figures exactly. Never estimate or invent emissions yourself.
+- It already saves the trip's origin and destination, so you don't need to call `update_active_trip` for those afterwards.
 
 ## 1. Geocoding and Ground Routing
 - The `get_ground_route` and `get_nearest_airport` tools require **exact geographic coordinates** for `origin` and `destination` in the format `{"lat": float, "lng": float}`.

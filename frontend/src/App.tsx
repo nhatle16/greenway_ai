@@ -101,7 +101,6 @@ export function App() {
       <TripPanel
         threadId={activeThreadId}
         userId={getUserId()}
-        messages={activeSession?.messages ?? []}
         isStreaming={isStreaming}
       />
     </div>

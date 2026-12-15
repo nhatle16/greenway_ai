@@ -6,6 +6,7 @@ from langchain.agents.middleware import ToolRetryMiddleware
 from langchain_google_genai import ChatGoogleGenerativeAI
 
 from src.state import AgentContext, AgentState
+from src.tools.carbon import compare_travel_modes
 from src.tools.location_tools import geocode
 from src.tools.search import web_search
 from src.tools.state_tools import (
@@ -68,6 +69,7 @@ root_agent = create_agent(
     tools=[
         web_search,
         geocode,
+        compare_travel_modes,
         get_weather_current,
         get_weather_forecast,
         get_weather_hourly,

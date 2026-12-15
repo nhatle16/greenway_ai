@@ -1,14 +1,27 @@
 import React, { useEffect, useState } from 'react';
 import { Bike, Bus, Car, CloudSun, Footprints, Leaf, Plane, Route } from 'lucide-react';
-import type { Message } from '../types/chat';
-import { buildTripOptions } from '../lib/tripOptions';
 
 interface Place { city?: string | null; country?: string }
+
+/** One row from the compare_travel_modes tool. */
+interface TripOption {
+  mode: string;
+  distance_km: number;
+  duration_minutes: number | null;
+  co2_kg: number;
+  saving_vs_driving_kg: number | null;
+}
 
 interface ThreadState {
   user_location: Place | null;
   preferences: Record<string, string | number | boolean | null> | null;
-  active_trip: { origin?: Place | null; destination?: Place | null; total_carbon_emission_kg?: number | null } | null;
+  active_trip: {
+    origin?: Place | null;
+    destination?: Place | null;
+    options?: TripOption[] | null;
+    chosen_mode?: string | null;
+    total_carbon_emission_kg?: number | null;
+  } | null;
   weather_context: { location_name?: string | null; temperature?: number | null; condition?: string | null; wind_speed?: number | null; is_outdoor_friendly?: boolean | null } | null;
   facts: Record<string, string>;
 }
@@ -16,7 +29,6 @@ interface ThreadState {
 interface TripPanelProps {
   threadId: string | null;
   userId: string;
-  messages: Message[];
   isStreaming: boolean;
 }
 
@@ -38,7 +50,7 @@ function formatMinutes(min: number | null) {
 }
 
 /** Right-hand panel: travel options compared by CO₂, weather, preferences and remembered facts. */
-export const TripPanel: React.FC<TripPanelProps> = ({ threadId, userId, messages, isStreaming }) => {
+export const TripPanel: React.FC<TripPanelProps> = ({ threadId, userId, isStreaming }) => {
   const [state, setState] = useState<ThreadState | null>(null);
 
   // Refetch when switching threads and after each reply finishes
@@ -52,9 +64,10 @@ export const TripPanel: React.FC<TripPanelProps> = ({ threadId, userId, messages
     return () => ctrl.abort();
   }, [threadId, userId, isStreaming]);
 
-  const options = buildTripOptions(messages);
-  const maxCo2 = Math.max(1, ...options.map(o => o.co2Kg ?? 0));
   const trip = state?.active_trip;
+  // Already sorted greenest first by the backend
+  const options = trip?.options ?? [];
+  const maxCo2 = Math.max(1, ...options.map(o => o.co2_kg));
   const weather = state?.weather_context;
   const prefs = Object.entries(state?.preferences ?? {}).filter(([, v]) => v != null && v !== false);
   const facts = Object.entries(state?.facts ?? {});
@@ -67,27 +80,27 @@ export const TripPanel: React.FC<TripPanelProps> = ({ threadId, userId, messages
           {trip?.origin || trip?.destination ? `${placeName(trip.origin)} → ${placeName(trip.destination)}` : 'No trip yet'}
         </h2>
         {trip?.total_carbon_emission_kg != null && (
-          <span className="trip-muted">{Math.round(trip.total_carbon_emission_kg)} kg CO₂ total</span>
+          <span className="trip-muted">{trip.total_carbon_emission_kg} kg CO₂ by {MODES[trip.chosen_mode ?? '']?.label.toLowerCase() ?? trip.chosen_mode}</span>
         )}
       </section>
 
       <section className="trip-section">
         <h3 className="trip-heading">Options by CO₂</h3>
         {options.length === 0 ? (
-          <p className="trip-muted">Ask for a route or flights to compare options here.</p>
+          <p className="trip-muted">Ask how to get from one place to another to compare options here.</p>
         ) : (
           options.map((o, i) => (
-            <div key={o.mode} className={`trip-option ${i === 0 && o.co2Kg != null ? 'best' : ''}`}>
+            <div key={o.mode} className={`trip-option ${i === 0 ? 'best' : ''}`}>
               <div className="trip-option-row">
                 <span className="trip-option-mode">{MODES[o.mode]?.icon}{MODES[o.mode]?.label ?? o.mode}</span>
-                {i === 0 && o.co2Kg != null && <span className="trip-badge"><Leaf size={11} /> Lowest CO₂</span>}
+                {i === 0 && <span className="trip-badge"><Leaf size={11} /> Lowest CO₂</span>}
               </div>
               <div className="trip-option-meta">
-                <span>{formatMinutes(o.minutes)}</span>
-                {o.price && <span>{o.price}</span>}
-                <strong>{o.co2Kg != null ? `~${o.co2Kg} kg CO₂` : 'CO₂ unknown'}</strong>
+                <span>{formatMinutes(o.duration_minutes)}</span>
+                <span>{Math.round(o.distance_km)} km</span>
+                <strong>{o.co2_kg} kg CO₂</strong>
               </div>
-              <div className="trip-bar"><div style={{ width: `${((o.co2Kg ?? 0) / maxCo2) * 100}%` }} /></div>
+              <div className="trip-bar"><div style={{ width: `${(o.co2_kg / maxCo2) * 100}%` }} /></div>
             </div>
           ))
         )}
