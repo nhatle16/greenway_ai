@@ -140,3 +140,22 @@ def test_thread_state_returns_trip_context_and_facts(client, monkeypatch):
     assert body["active_trip"] is None
 
     assert client.get("/api/threads/unknown/state").json()["facts"] == {}
+
+
+def test_compare_routes_returns_lines_and_points(client, http):
+    city = {"status": "OK", "results": [{"geometry": {"location": {"lat": 52.0, "lng": -106.0}}}]}
+    other = {"status": "OK", "results": [{"geometry": {"location": {"lat": 50.0, "lng": -106.0}}}]}
+    http("get", city, other)
+    drive = {"routes": [{"distanceMeters": 240_000, "duration": "9000s", "polyline": {"encodedPolyline": "abc"}}]}
+    http("post", drive, {}, {})
+
+    body = client.get("/api/routes/compare", params={"origin": "A", "destination": "B"}).json()
+    assert body["origin_point"] == {"lat": 52.0, "lng": -106.0}
+    assert {o["mode"]: o["polyline"] for o in body["options"]} == {"driving": "abc", "flight": None}
+
+
+def test_compare_routes_errors(client, http):
+    http("get", {"status": "ZERO_RESULTS", "results": []})
+    r = client.get("/api/routes/compare", params={"origin": "Nowhere", "destination": "B"})
+    assert r.status_code == 404 and "Nowhere" in r.json()["detail"]
+    assert client.get("/api/routes/compare", params={"origin": "", "destination": "B"}).status_code == 422

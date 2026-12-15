@@ -49,15 +49,19 @@ def _compare_impl(origin: str, destination: str) -> dict[str, Any]:
 
     options = []
     for mode in GROUND_MODES:
-        route = _get_ground_route_impl(a, b, mode)
+        route = _get_ground_route_impl(a, b, mode, with_polyline=True)
         if "error" in route:
             continue  # e.g. no transit between these places
         km = route["distance_km"]
-        options.append({"mode": mode, "distance_km": km, "duration_minutes": route["duration_minutes"], "co2_kg": emission_kg(mode, km)})
+        options.append({
+            "mode": mode, "distance_km": km, "duration_minutes": route["duration_minutes"],
+            "co2_kg": emission_kg(mode, km), "polyline": route["polyline"],
+        })
 
     flight_km = round(great_circle_km(a, b), 1)
     if flight_km >= MIN_FLIGHT_KM:
-        options.append({"mode": "flight", "distance_km": flight_km, "duration_minutes": None, "co2_kg": emission_kg("flight", flight_km)})
+        # No polyline: the map draws a flight as a straight line between the two points
+        options.append({"mode": "flight", "distance_km": flight_km, "duration_minutes": None, "co2_kg": emission_kg("flight", flight_km), "polyline": None})
 
     if not options:
         return {"error": f"No routes found between '{origin}' and '{destination}'."}
@@ -66,7 +70,10 @@ def _compare_impl(origin: str, destination: str) -> dict[str, Any]:
     for o in options:
         o["saving_vs_driving_kg"] = None if driving is None else round(driving - o["co2_kg"], 1)
 
-    return {"origin": origin, "destination": destination, "options": sorted(options, key=lambda o: o["co2_kg"])}
+    return {
+        "origin": origin, "destination": destination, "options": sorted(options, key=lambda o: o["co2_kg"]),
+        "origin_point": {"lat": a["lat"], "lng": a["lng"]}, "destination_point": {"lat": b["lat"], "lng": b["lng"]},
+    }
 
 
 @tool
@@ -84,13 +91,19 @@ def compare_travel_modes(origin: str, destination: str, runtime: ToolRuntime) ->
     if "error" in result:
         return result
 
+    # The map needs the points and polylines; the model doesn't, and polylines cost many tokens
+    for_model = {
+        "origin": origin, "destination": destination,
+        "options": [{k: v for k, v in o.items() if k != "polyline"} for o in result["options"]],
+    }
+    a, b = result["origin_point"], result["destination_point"]
     return Command(
         update={
-            "messages": [ToolMessage(json.dumps(result), tool_call_id=runtime.tool_call_id)],
+            "messages": [ToolMessage(json.dumps(for_model), tool_call_id=runtime.tool_call_id)],
             # A new comparison replaces the old trip, so clear the country and the chosen-mode total
             "active_trip": {
-                "origin": {"city": origin, "country": None},
-                "destination": {"city": destination, "country": None},
+                "origin": {"city": origin, "country": None, "lat": a["lat"], "lng": a["lng"]},
+                "destination": {"city": destination, "country": None, "lat": b["lat"], "lng": b["lng"]},
                 "options": result["options"],
                 "chosen_mode": None,
                 "total_carbon_emission_kg": None,

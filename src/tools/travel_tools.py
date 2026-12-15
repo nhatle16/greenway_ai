@@ -14,7 +14,8 @@ TravelMode = Literal["driving", "motorcycle", "transit", "bicycling", "walking"]
 def _get_ground_route_impl(
     origin: dict[str, float],
     destination: dict[str, float],
-    mode: TravelMode = "driving"
+    mode: TravelMode = "driving",
+    with_polyline: bool = False,
 ) -> dict[str, Any]:
     """Calculate ground routing between two lat/lng points using Google Routes API
 
@@ -22,6 +23,7 @@ def _get_ground_route_impl(
         origin (Dict[str, float]): Coordinates of the origin - {"lat": float, "lng": float}
         destination (Dict[str, float]): Coordinates of the destination - {"lat": float, "lng": float}
         mode (str, optional): Ground transportation mode. Defaults to "driving".
+        with_polyline (bool, optional): Also return the route's encoded polyline, for drawing it on a map.
 
     Returns:
         Dict[str, Any]: Route metrics (distance, duration, summary) or error message.
@@ -48,6 +50,7 @@ def _get_ground_route_impl(
         "Content-Type": "application/json",
         "X-Goog-Api-Key": api_key,
         "X-Goog-FieldMask": "routes.duration,routes.distanceMeters,routes.description"     # configure filters
+        + (",routes.polyline.encodedPolyline" if with_polyline else "")
     }
 
     body = {
@@ -81,13 +84,16 @@ def _get_ground_route_impl(
             distance_meters = route.get("distanceMeters", 0)
             duration_seconds = int(route.get("duration", "0s").replace("s", ""))
 
-            return {
+            result = {
                 "mode": mode,
                 "distance_km": round(distance_meters / 1000, 2),
                 "distance_miles": round(distance_meters / 1609.34, 2),
                 "duration_minutes": round(duration_seconds / 60),
                 "summary": route.get("description", "Route found")
             }
+            if with_polyline:
+                result["polyline"] = route.get("polyline", {}).get("encodedPolyline")
+            return result
 
         return {"error": f"No routes found for mode '{mode}'."}
 

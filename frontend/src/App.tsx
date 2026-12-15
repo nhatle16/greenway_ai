@@ -1,10 +1,12 @@
 import { useState, useRef, useEffect } from 'react';
 import { useChatStream, getUserId } from './hooks/useChatStream';
+import { useThreadState } from './hooks/useThreadState';
 import { TripPanel } from './components/TripPanel';
+import { MapView } from './components/MapView';
 import { Sidebar } from './components/Sidebar';
 import { ChatMessage } from './components/ChatMessage';
 import { ChatInput } from './components/ChatInput';
-import { PanelLeftOpen, Sparkles } from 'lucide-react';
+import { Map as MapIcon, PanelLeftOpen, Sparkles } from 'lucide-react';
 
 /**
  * Root application shell with a toggleable sidebar and centered chat content.
@@ -24,6 +26,8 @@ export function App() {
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [showMap, setShowMap] = useState(false);
+  const threadState = useThreadState(activeThreadId, getUserId(), isStreaming);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   /* Auto-scroll to latest message */
@@ -63,8 +67,18 @@ export function App() {
               <PanelLeftOpen size={18} />
             </button>
           </div>
+          <button
+            type="button"
+            className={`view-toggle ${showMap ? 'active' : ''}`}
+            aria-pressed={showMap}
+            onClick={() => setShowMap(v => !v)}
+          >
+            <MapIcon size={15} /> Map
+          </button>
         </header>
 
+        {/* Map view replaces the chat until toggled off; the chat keeps its state meanwhile */}
+        {showMap ? <MapView key={activeThreadId ?? ''} trip={threadState?.active_trip ?? null} /> : <>
         {/* Scrollable messages area */}
         <div className="messages-scroll">
           <div className="messages-container">
@@ -96,13 +110,10 @@ export function App() {
           isStreaming={isStreaming}
           showSuggestions={!hasMessages}
         />
+        </>}
       </div>
 
-      <TripPanel
-        threadId={activeThreadId}
-        userId={getUserId()}
-        isStreaming={isStreaming}
-      />
+      {!showMap && <TripPanel state={threadState} />}
     </div>
   );
 }

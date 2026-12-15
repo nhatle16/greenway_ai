@@ -10,8 +10,11 @@ REGINA = {"status": "OK", "results": [{"geometry": {"location": {"lat": 50.0, "l
 NEARBY = {"status": "OK", "results": [{"geometry": {"location": {"lat": 52.1, "lng": -106.0}}}]}
 
 
-def route(meters, seconds):
-    return {"routes": [{"distanceMeters": meters, "duration": f"{seconds}s"}]}
+def route(meters, seconds, polyline=None):
+    r = {"distanceMeters": meters, "duration": f"{seconds}s"}
+    if polyline:
+        r["polyline"] = {"encodedPolyline": polyline}
+    return {"routes": [r]}
 
 
 def test_great_circle_one_degree_of_latitude():
@@ -34,7 +37,7 @@ def test_emission_kg(mode, km, expected):
 def test_compare_builds_rows_and_saves_trip(http, run_tools):
     http("get", SASKATOON, REGINA)
     # driving, transit (no route: skipped), bicycling
-    calls = http("post", route(240_000, 9000), {}, route(250_000, 54000))
+    calls = http("post", route(240_000, 9000, "drive_line"), {}, route(250_000, 54000, "bike_line"))
     result = run_tools(
         [compare_travel_modes],
         [("compare_travel_modes", {"origin": "Saskatoon", "destination": "Regina"})],
@@ -50,7 +53,11 @@ def test_compare_builds_rows_and_saves_trip(http, run_tools):
         {"mode": "flight", "distance_km": 222.4, "duration_minutes": None, "co2_kg": 51.0, "saving_vs_driving_kg": -11.2},
     ]
     trip = result["active_trip"]
-    assert trip["origin"] == {"city": "Saskatoon", "country": None}
+    assert all("polyline" in c[1]["headers"]["X-Goog-FieldMask"] for c in calls)
+    # The model gets no polylines; the saved trip keeps them, and the points, for the map
+    assert trip["origin"] == {"city": "Saskatoon", "country": None, "lat": 52.0, "lng": -106.0}
+    assert trip["destination"]["lat"] == 50.0
+    assert [o.pop("polyline") for o in trip["options"]] == ["bike_line", "drive_line", None]
     assert trip["options"] == rows
     assert trip["total_carbon_emission_kg"] is None  # the old trip's total is cleared
 

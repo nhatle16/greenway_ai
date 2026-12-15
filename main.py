@@ -12,6 +12,7 @@ from langgraph.store.memory import InMemoryStore
 from pydantic import BaseModel, Field
 
 from src.agent import root_agent
+from src.tools.carbon import _compare_impl
 
 # Load environment variables from .env file
 load_dotenv()
@@ -57,6 +58,19 @@ async def health_check():
         "service": "greenway_ai",
         "version": "1.0.0"
     }
+
+
+# A plain def: the comparison makes blocking HTTP calls, so FastAPI runs it in a worker thread
+@app.get("/api/routes/compare")
+def compare_routes(
+    origin: str = Query(min_length=1, max_length=200),
+    destination: str = Query(min_length=1, max_length=200),
+):
+    """Map view search: the same comparison the agent's tool runs, without calling the model."""
+    result = _compare_impl(origin, destination)
+    if "error" in result:
+        raise HTTPException(status_code=404, detail=result["error"])
+    return result
 
 
 @app.get("/api/threads/{thread_id}/state")
