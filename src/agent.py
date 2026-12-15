@@ -56,6 +56,8 @@ def load_prompt(agent_name: str) -> str:
 # Create a LLM
 model = ChatGoogleGenerativeAI(
     model="gemini-3.1-flash-lite",
+    # Vertex serves this model only from the global endpoint, whatever GOOGLE_CLOUD_LOCATION says
+    location="global",
     temperature=0.5
 )
 
