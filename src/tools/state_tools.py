@@ -2,6 +2,8 @@ from langchain.messages import ToolMessage
 from langchain.tools import ToolRuntime, tool
 from langgraph.types import Command
 
+from src.state import merge_trip
+
 
 def _given(**fields) -> dict:
     """Keep only the fields the model actually provided (drop None)."""
@@ -104,8 +106,13 @@ def update_active_trip(
     )
     msg = "Successfully updated active trip." if updates else "No active trip updates were provided."
 
+    # The options as they'll be after this update: gone if it changes a city
+    old_trip = (runtime.state or {}).get("active_trip") or {}
+    options = merge_trip(old_trip, updates).get("options") or []
+    if old_trip.get("options") and not options:
+        msg += " The old route comparison no longer applies; call compare_travel_modes for the new trip."
+
     if chosen_mode:
-        options = ((runtime.state or {}).get("active_trip") or {}).get("options") or []
         row = next((o for o in options if o.get("mode") == chosen_mode), None)
         if row is None:
             msg = f"No CO2 figure for '{chosen_mode}'. Call compare_travel_modes for this trip first."

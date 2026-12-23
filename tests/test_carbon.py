@@ -117,3 +117,46 @@ def test_chosen_mode_without_comparison_is_refused(run_tools):
     result = run_tools([update_active_trip], [("update_active_trip", {"chosen_mode": "flight"})])
     assert "total_carbon_emission_kg" not in (result.get("active_trip") or {})
     assert "compare_travel_modes" in result["messages"][-1].content
+
+
+SAVED_TRIP = {
+    "origin": {"city": "Saskatoon", "country": None, "lat": 52.0, "lng": -106.0},
+    "destination": {"city": "Regina", "country": None, "lat": 50.0, "lng": -106.0},
+    "options": [{"mode": "driving", "co2_kg": 39.8}], "chosen_mode": "driving", "total_carbon_emission_kg": 39.8,
+}
+
+
+def test_changing_a_city_drops_the_old_comparison(run_tools):
+    result = run_tools(
+        [update_active_trip],
+        [("update_active_trip", {"destination_city": "Calgary", "chosen_mode": "driving"})],
+        state={"active_trip": SAVED_TRIP},
+    )
+    trip = result["active_trip"]
+    assert trip["origin"] == SAVED_TRIP["origin"]
+    assert trip["destination"] == {"city": "Calgary"}
+    assert trip["options"] is trip["chosen_mode"] is trip["total_carbon_emission_kg"] is None
+    assert "compare_travel_modes" in result["messages"][-1].content
+
+
+@pytest.mark.parametrize("city", ["Regina", "regina", "Regina, SK"])
+def test_naming_the_same_city_keeps_the_comparison(run_tools, city):
+    result = run_tools(
+        [update_active_trip],
+        [("update_active_trip", {"destination_city": city, "destination_country": "Canada"})],
+        state={"active_trip": SAVED_TRIP},
+    )
+    assert result["active_trip"]["options"] == SAVED_TRIP["options"]
+    assert result["active_trip"]["destination"]["lat"] == 50.0
+
+
+@pytest.mark.parametrize("update_first", [True, False])
+def test_parallel_update_keeps_the_new_comparison(http, run_tools, update_first):
+    http("get", SASKATOON, REGINA)
+    http("post", route(500_000, 18000), {}, {})
+    calls = [
+        ("update_active_trip", {"destination_city": "Calgary"}),
+        ("compare_travel_modes", {"origin": "Saskatoon", "destination": "Calgary"}),
+    ]
+    result = run_tools([compare_travel_modes, update_active_trip], calls if update_first else calls[::-1], state={"active_trip": SAVED_TRIP})
+    assert [o["distance_km"] for o in result["active_trip"]["options"] if o["mode"] == "driving"] == [500.0]

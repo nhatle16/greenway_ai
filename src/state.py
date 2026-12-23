@@ -14,6 +14,29 @@ def merge_dicts(old: dict | None, new: dict | None) -> dict:
         merged[key] = value
     return merged
 
+
+def _same_place(a: str, b: str) -> bool:
+    """'Regina' and 'Regina, SK' match; 'Portland, OR' and 'Portland, ME' don't."""
+    a, b = a.strip().casefold(), b.strip().casefold()
+    return a == b or a.startswith(f"{b},") or b.startswith(f"{a},")
+
+
+def merge_trip(old: dict | None, new: dict | None) -> dict:
+    """merge_dicts, but a changed city drops the coordinates and comparison made for the old one.
+
+    Done here, not in the tool, so it also holds when tools update the trip in parallel.
+    """
+    merged = merge_dicts(old, new)
+    for end in ("origin", "destination"):
+        before, after = (old or {}).get(end) or {}, (new or {}).get(end) or {}
+        if "lat" in after or not (before.get("city") and after.get("city")):
+            continue  # a new comparison brings its own coordinates
+        if not _same_place(before["city"], after["city"]):
+            merged[end] = after
+            merged.update(options=None, chosen_mode=None, total_carbon_emission_kg=None)
+    return merged
+
+
 # User Location Schema
 class UserLocation(TypedDict, total=False):
     lat: float
@@ -71,5 +94,5 @@ class AgentState(TypedDict, total=False):
     user_name: str | None
     language: str | None
     preferences: Annotated[TravelPreferences | None, merge_dicts]
-    active_trip: Annotated[TripState | None, merge_dicts]
+    active_trip: Annotated[TripState | None, merge_trip]
     weather_context: Annotated[WeatherContext | None, merge_dicts]
