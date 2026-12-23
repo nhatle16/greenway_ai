@@ -6,7 +6,7 @@ import { MapView } from './components/MapView';
 import { Sidebar } from './components/Sidebar';
 import { ChatMessage } from './components/ChatMessage';
 import { ChatInput } from './components/ChatInput';
-import { Map as MapIcon, PanelLeftOpen, Sparkles } from 'lucide-react';
+import { Map as MapIcon, Moon, PanelLeftOpen, Sparkles, Sun } from 'lucide-react';
 
 /**
  * Root application shell with a toggleable sidebar and centered chat content.
@@ -27,6 +27,7 @@ export function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [showMap, setShowMap] = useState(false);
+  const [theme, setTheme] = useState(document.documentElement.dataset.theme);
   const threadState = useThreadState(activeThreadId, getUserId(), isStreaming);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
@@ -34,6 +35,13 @@ export function App() {
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [activeSession?.messages, isStreaming]);
+
+  const nextTheme = theme === 'light' ? 'dark' : 'light';
+  const toggleTheme = () => {
+    document.documentElement.dataset.theme = nextTheme;
+    localStorage.setItem('greenway_theme', nextTheme);
+    setTheme(nextTheme);
+  };
 
   const hasMessages = activeSession && activeSession.messages.length > 0;
 
@@ -67,14 +75,25 @@ export function App() {
               <PanelLeftOpen size={18} />
             </button>
           </div>
-          <button
-            type="button"
-            className={`view-toggle ${showMap ? 'active' : ''}`}
-            aria-pressed={showMap}
-            onClick={() => setShowMap(v => !v)}
-          >
-            <MapIcon size={15} /> Map
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button
+              type="button"
+              className="view-toggle"
+              aria-label={`Switch to ${nextTheme} theme`}
+              title={`Switch to ${nextTheme} theme`}
+              onClick={toggleTheme}
+            >
+              {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
+            </button>
+            <button
+              type="button"
+              className={`view-toggle ${showMap ? 'active' : ''}`}
+              aria-pressed={showMap}
+              onClick={() => setShowMap(v => !v)}
+            >
+              <MapIcon size={15} /> Map
+            </button>
+          </div>
         </header>
 
         {/* Map view replaces the chat until toggled off; the chat keeps its state meanwhile */}

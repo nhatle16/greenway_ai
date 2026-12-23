@@ -84,7 +84,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
         {isStreaming ? (
           <button type="button" className="send-btn active" onClick={onStopStreaming} title="Stop">
-            <Square size={14} fill="#09090b" />
+            <Square size={14} fill="currentColor" />
           </button>
         ) : (
           <button type="submit" className={`send-btn ${canSend ? 'active' : 'disabled'}`} disabled={!canSend}>
