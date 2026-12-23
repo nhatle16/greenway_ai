@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.store.memory import InMemoryStore
+from langgraph.types import Command
 from pydantic import BaseModel, Field
 
 from src.agent import root_agent
@@ -169,6 +170,9 @@ async def chat_stream(request: ChatRequest):
                     
                 elif kind == "on_tool_end":
                     tool_output = event.get("data", {}).get("output")
+                    if isinstance(tool_output, Command):
+                        # State-saving tools return a Command: show only its message, not the state it saves
+                        tool_output = ((tool_output.update or {}).get("messages") or [None])[-1]
                     output_str = getattr(tool_output, "content", str(tool_output)) if tool_output is not None else None
                     payload = json.dumps({
                         "type": "tool_end",

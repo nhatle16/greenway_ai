@@ -109,6 +109,8 @@ def test_stream_event_order_and_run_ids(client, monkeypatch):
     assert start["tool"] == end["tool"] == "update_user_profile"
     assert start["run_id"] and start["run_id"] == end["run_id"]
     assert events[3]["content"] == "Hello Ann"
+    # The tool returns a Command; only its message may reach the client
+    assert end["output"] == "Successfully updated user profile: user_name"
 
 
 def test_stream_error_is_generic(client, monkeypatch):
