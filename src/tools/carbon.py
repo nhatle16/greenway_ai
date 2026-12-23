@@ -50,8 +50,11 @@ def _compare_impl(origin: str, destination: str) -> dict[str, Any]:
     options = []
     for mode in GROUND_MODES:
         route = _get_ground_route_impl(a, b, mode, with_polyline=True)
-        if "error" in route:
+        if route.get("no_route"):
             continue  # e.g. no transit between these places
+        if "error" in route:
+            # Leaving the mode out would make the remaining ones look greener than they are
+            return {"error": "Could not compare routes: the route lookup failed. Please try again later."}
         km = route["distance_km"]
         options.append({
             "mode": mode, "distance_km": km, "duration_minutes": route["duration_minutes"],

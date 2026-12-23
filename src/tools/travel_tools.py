@@ -95,7 +95,8 @@ def _get_ground_route_impl(
                 result["polyline"] = route.get("polyline", {}).get("encodedPolyline")
             return result
 
-        return {"error": f"No routes found for mode '{mode}'."}
+        # no_route: Google answered and has no such route, unlike the failures below
+        return {"error": f"No routes found for mode '{mode}'.", "no_route": True}
 
     except requests.RequestException as e:
         return {"error": f"Routes API HTTP Error: {e!s}"}

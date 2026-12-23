@@ -1,6 +1,7 @@
 import json
 
 import pytest
+import requests
 
 from src.tools.carbon import compare_travel_modes, emission_kg, great_circle_km
 from src.tools.state_tools import update_active_trip
@@ -86,6 +87,19 @@ def test_compare_reports_geocode_failure(http):
 
     http("get", SASKATOON, {"status": "ZERO_RESULTS", "results": []})
     assert "Could not locate 'Atlantis'" in _compare_impl("Saskatoon", "Atlantis")["error"]
+
+
+@pytest.mark.parametrize("responses", [
+    [requests.ConnectionError("down")],                         # every lookup fails
+    [route(240_000, 9000), requests.ConnectionError("down")],  # only some do
+])
+def test_compare_reports_route_lookup_failure(http, responses):
+    from src.tools.carbon import _compare_impl
+
+    http("get", SASKATOON, REGINA)
+    http("post", *responses)
+    result = _compare_impl("Saskatoon", "Regina")
+    assert "options" not in result and "lookup failed" in result["error"]
 
 
 def test_chosen_mode_takes_co2_from_comparison(run_tools):
