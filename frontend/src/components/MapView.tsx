@@ -24,8 +24,11 @@ function fromTrip(trip: MapViewProps['trip']): Shown | null {
 
 /** Directions view: search two places, compare the options, see them on the map. Opens on the chat's trip. */
 export const MapView: React.FC<MapViewProps> = ({ trip }) => {
-  const [origin, setOrigin] = useState(trip?.origin?.city ?? '');
-  const [destination, setDestination] = useState(trip?.destination?.city ?? '');
+  // null until edited, so the fields follow the chat's trip, which can load after this opens
+  const [originText, setOrigin] = useState<string | null>(null);
+  const [destinationText, setDestination] = useState<string | null>(null);
+  const origin = originText ?? trip?.origin?.city ?? '';
+  const destination = destinationText ?? trip?.destination?.city ?? '';
   const [result, setResult] = useState<Shown | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,6 +40,9 @@ export const MapView: React.FC<MapViewProps> = ({ trip }) => {
 
   async function search(e: React.FormEvent) {
     e.preventDefault();
+    // Keep the fields on what was searched, even if the chat's trip changes later
+    setOrigin(origin);
+    setDestination(destination);
     setLoading(true);
     setError(null);
     try {
