@@ -95,7 +95,8 @@ export function useChatStream() {
     });
   }, [activeThreadId]);
 
-  const sendMessage = async (promptText: string) => {
+  /** mapRoute goes to the model with the message, but isn't shown in the chat. */
+  const sendMessage = async (promptText: string, mapRoute?: string | null) => {
     if (!promptText.trim() || isStreaming) return;
 
     let currentThreadId = activeThreadId;
@@ -144,7 +145,7 @@ export function useChatStream() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          message: promptText,
+          message: mapRoute ? `${promptText}\n\n(The map currently shows the route ${mapRoute}.)` : promptText,
           thread_id: currentThreadId,
           user_id: getUserId()
         }),

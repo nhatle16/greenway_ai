@@ -1,18 +1,21 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowUpDown, Loader2 } from 'lucide-react';
 import { MODES, formatMinutes, placeName, type ThreadState, type TripOption } from '../lib/trip';
 import { OptionList } from './OptionList';
 import { RouteMap } from './RouteMap';
+import { TripInfo } from './TripInfo';
 
 type Point = { lat: number; lng: number; name: string };
 type Shown = { from: Point; to: Point; options: TripOption[] };
 
 interface MapViewProps {
-  trip: ThreadState['active_trip'];
+  state: ThreadState | null;
+  chatOpen: boolean;
+  onRouteChange: (route: string | null) => void;
 }
 
 /** The conversation's trip, if it has map data. */
-function fromTrip(trip: MapViewProps['trip']): Shown | null {
+function fromTrip(trip?: ThreadState['active_trip']): Shown | null {
   const a = trip?.origin, b = trip?.destination;
   if (a?.lat == null || a.lng == null || b?.lat == null || b.lng == null || !trip?.options?.length) return null;
   return {
@@ -22,8 +25,9 @@ function fromTrip(trip: MapViewProps['trip']): Shown | null {
   };
 }
 
-/** Directions view: search two places, compare the options, see them on the map. Opens on the chat's trip. */
-export const MapView: React.FC<MapViewProps> = ({ trip }) => {
+/** The landing page: search two places or ask the chatbot, compare the options, see them on the map. */
+export const MapView: React.FC<MapViewProps> = ({ state, chatOpen, onRouteChange }) => {
+  const trip = state?.active_trip;
   // null until edited, so the fields follow the chat's trip, which can load after this opens
   const [originText, setOrigin] = useState<string | null>(null);
   const [destinationText, setDestination] = useState<string | null>(null);
@@ -34,7 +38,22 @@ export const MapView: React.FC<MapViewProps> = ({ trip }) => {
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
 
-  const shown = result ?? fromTrip(trip);
+  // A new trip from the chatbot takes over from an earlier search here
+  const chatTrip = fromTrip(trip);
+  const chatTripKey = chatTrip && JSON.stringify([chatTrip.from, chatTrip.to]);
+  const [seenTripKey, setSeenTripKey] = useState<string | null>(null);
+  if (chatTripKey && chatTripKey !== seenTripKey) {
+    setSeenTripKey(chatTripKey);
+    setOrigin(null);
+    setDestination(null);
+    setResult(null);
+    setPicked(null);
+    setError(null);
+  }
+
+  const shown = result ?? chatTrip;
+  const route = shown && `from ${shown.from.name} to ${shown.to.name}`;
+  useEffect(() => onRouteChange(route)); // cheap: it only writes a ref
   const options = shown?.options ?? [];
   const selected = options.some(o => o.mode === picked) ? picked! : options[0]?.mode;
 
@@ -94,36 +113,38 @@ export const MapView: React.FC<MapViewProps> = ({ trip }) => {
         <section className="trip-section" aria-live="polite">
           <h3 className="trip-heading">Ways to get there</h3>
           {options.length === 0 ? (
-            <p className="trip-muted">Enter two places, or ask in the chat, to compare routes by CO₂.</p>
+            <p className="trip-muted">Enter two places, or ask the chatbot, to compare routes by CO₂.</p>
           ) : (
             <OptionList options={options} selected={selected} onSelect={setPicked} />
           )}
         </section>
         {options.length > 0 && (
-          <p className="trip-muted">Emissions are per traveller for the whole route. Click a route on the map for details.</p>
+          <p className="trip-muted">
+            {!result && trip?.total_carbon_emission_kg != null && (
+              <>Your choice: {MODES[trip.chosen_mode ?? '']?.label ?? trip.chosen_mode}, {trip.total_carbon_emission_kg} kg CO₂. </>
+            )}
+            Emissions are per traveller for the whole route. Click a route on the map for details.
+          </p>
         )}
+        <TripInfo state={state} />
       </aside>
 
       <div className="map-view-map">
-        {shown ? (
-          <RouteMap
-            className="route-map route-map-fill"
-            origin={shown.from}
-            destination={shown.to}
-            options={options.map(o => ({
-              mode: o.mode,
-              label: MODES[o.mode]?.label ?? o.mode,
-              color: MODES[o.mode]?.color ?? '#10b981',
-              time: formatMinutes(o.duration_minutes),
-              co2_kg: o.co2_kg,
-              polyline: o.polyline,
-            }))}
-            selected={selected}
-            onSelect={setPicked}
-          />
-        ) : (
-          <div className="map-view-empty">No route to show yet.</div>
-        )}
+        <RouteMap
+          chatOpen={chatOpen}
+          origin={shown?.from}
+          destination={shown?.to}
+          options={options.map(o => ({
+            mode: o.mode,
+            label: MODES[o.mode]?.label ?? o.mode,
+            color: MODES[o.mode]?.color ?? '#10b981',
+            time: formatMinutes(o.duration_minutes),
+            co2_kg: o.co2_kg,
+            polyline: o.polyline,
+          }))}
+          selected={selected}
+          onSelect={setPicked}
+        />
       </div>
     </div>
   );

@@ -33,7 +33,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   useEffect(() => {
     if (ref.current) {
       ref.current.style.height = 'auto';
-      ref.current.style.height = `${Math.min(ref.current.scrollHeight, 150)}px`;
+      // 0 while the chatbot is closed; keep the automatic height then
+      if (ref.current.scrollHeight) ref.current.style.height = `${Math.min(ref.current.scrollHeight, 150)}px`;
     }
   }, [text]);
 
