@@ -20,6 +20,7 @@ export interface ThreadState {
     origin?: Place | null;
     destination?: Place | null;
     options?: TripOption[] | null;
+    comparison_id?: string | null;
     chosen_mode?: string | null;
     total_carbon_emission_kg?: number | null;
   } | null;

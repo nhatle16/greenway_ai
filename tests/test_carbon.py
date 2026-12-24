@@ -54,6 +54,7 @@ def test_compare_builds_rows_and_saves_trip(http, run_tools):
         {"mode": "flight", "distance_km": 222.4, "duration_minutes": None, "co2_kg": 51.0, "saving_vs_driving_kg": -11.2},
     ]
     trip = result["active_trip"]
+    assert trip["comparison_id"] == "call_0"
     assert all("polyline" in c[1]["headers"]["X-Goog-FieldMask"] for c in calls)
     # The model gets no polylines; the saved trip keeps them, and the points, for the map
     assert trip["origin"] == {"city": "Saskatoon", "country": None, "lat": 52.0, "lng": -106.0}

@@ -61,6 +61,7 @@ class TripState(TypedDict, total=False):
     destination: UserLocation | None
     travel_preferences: TravelPreferences | None
     options: list[dict] | None              # rows from compare_travel_modes; a list, so the reducer replaces it
+    comparison_id: str | None               # new for every comparison, so the map also follows a repeated one
     chosen_mode: str | None
     total_carbon_emission_kg: float | None  # set from the chosen mode's row, never by the model
 

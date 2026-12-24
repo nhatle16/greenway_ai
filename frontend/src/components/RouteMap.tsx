@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { AttributionControl, CircleMarker, MapContainer, Polyline, Popup, ScaleControl, TileLayer, Tooltip, useMap } from 'react-leaflet';
 import type { LatLngTuple } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -27,27 +27,39 @@ interface RouteMapProps {
 const DEFAULT_CENTER: LatLngTuple = [54, -98]; // Canada, shown before there is a trip
 const CHAT_WIDTH = 416; // .chatbot in index.css: 400px plus its 16px margin
 
-/** Keeps the whole trip in view when the trip changes or the map's box resizes. */
+/** Shows the whole trip when it changes, and keeps it in view as the map's box changes until the user moves the map. */
 function FitTo({ points, chatOpen }: { points: LatLngTuple[]; chatOpen: boolean }) {
   const map = useMap();
   const key = points.map(p => p.join(',')).join(';');
+  const fittedKey = useRef('');
+  const userMoved = useRef(false);
   useEffect(() => {
+    if (fittedKey.current !== key) userMoved.current = false;
+    fittedKey.current = key;
+    let fitting = false;
+    const onMove = () => { if (!fitting) userMoved.current = true; };
+    map.on('movestart', onMove); // fired by dragging, zooming and the keyboard, and by fitBounds below
     const fit = () => {
       map.invalidateSize();
       const width = map.getSize().x;
       // Keep the route clear of the chatbot, unless it covers most of the map anyway
       const right = chatOpen && width > CHAT_WIDTH + 200 ? CHAT_WIDTH : 0;
-      if (width === 0) return;
+      if (width === 0 || userMoved.current) return;
+      fitting = true;
       map.fitBounds(points, {
         paddingTopLeft: [32, 32],
         paddingBottomRight: [right + 90, 32], // 90: room for the place name beside a point
         animate: false, // Leaflet drops a fit requested while an earlier one is still animating
       });
+      fitting = false;
     };
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(map.getContainer());
-    return () => observer.disconnect();
+    return () => {
+      map.off('movestart', onMove);
+      observer.disconnect();
+    };
   }, [map, key, chatOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }

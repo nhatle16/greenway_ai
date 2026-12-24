@@ -39,9 +39,9 @@ export const MapView: React.FC<MapViewProps> = ({ state, chatOpen, onRouteChange
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
 
-  // A new trip from the chatbot takes over from an earlier search here
+  // A new comparison from the chatbot takes over from an earlier search here
   const chatTrip = fromTrip(trip);
-  const chatTripKey = chatTrip && JSON.stringify([chatTrip.from, chatTrip.to]);
+  const chatTripKey = chatTrip && JSON.stringify([chatTrip.from, chatTrip.to, trip?.comparison_id]);
   const [seenTripKey, setSeenTripKey] = useState<string | null>(null);
   if (chatTripKey && chatTripKey !== seenTripKey) {
     setSeenTripKey(chatTripKey);

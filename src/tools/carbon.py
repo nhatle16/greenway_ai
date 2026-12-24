@@ -108,6 +108,7 @@ def compare_travel_modes(origin: str, destination: str, runtime: ToolRuntime) ->
                 "origin": {"city": origin, "country": None, "lat": a["lat"], "lng": a["lng"]},
                 "destination": {"city": destination, "country": None, "lat": b["lat"], "lng": b["lng"]},
                 "options": result["options"],
+                "comparison_id": runtime.tool_call_id,
                 "chosen_mode": None,
                 "total_carbon_emission_kg": None,
             },

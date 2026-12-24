@@ -75,7 +75,7 @@ function search(from = 'Saskatoon', to = 'Regina') {
 function send(text: string) {
   const box = screen.getByPlaceholderText('Ask Greenway AI…');
   fireEvent.change(box, { target: { value: text } });
-  fireEvent.keyDown(box, { key: 'Enter' });
+  fireEvent.click(button('Send'));
 }
 
 const chatRequests = () =>
@@ -174,6 +174,24 @@ test('a trip planned in the chat replaces an earlier map search', async () => {
   await waitFor(() => expect(map()).toBe('Calgary → Banff'));
   expect(screen.getByLabelText<HTMLInputElement>('From').value).toBe('Calgary');
   expect(screen.getByText('diet: vegan')).toBeTruthy();
+});
+
+test('asking the chat for the same trip again brings it back to the map', async () => {
+  const compared = (id: string) => () => json({ active_trip: { ...CHAT_TRIP.active_trip, comparison_id: id } });
+  server.state = compared('first');
+  openChat();
+  await waitFor(() => expect(map()).toBe('Calgary → Banff'));
+  search();
+  await waitFor(() => expect(map()).toBe('Saskatoon → Regina'));
+
+  send('Thanks'); // no new comparison, so the search stays
+  await screen.findByText('Hello!');
+  await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url.includes('/state')).length).toBe(2));
+  expect(map()).toBe('Saskatoon → Regina');
+
+  server.state = compared('second');
+  send('Show Calgary to Banff again');
+  await waitFor(() => expect(map()).toBe('Calgary → Banff'));
 });
 
 test('another conversation never shows the previous one\'s trip', async () => {
