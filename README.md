@@ -109,9 +109,10 @@ npm --prefix frontend run dev
 
 Then open http://localhost:5173.
 
-To run the backend tests:
+To run the tests:
 ```bash
 uv run pytest
+npm --prefix frontend test
 ```
 
 ---
