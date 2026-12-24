@@ -84,11 +84,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         />
 
         {isStreaming ? (
-          <button type="button" className="send-btn active" onClick={onStopStreaming} title="Stop">
+          <button type="button" className="send-btn active" onClick={onStopStreaming} title="Stop" aria-label="Stop">
             <Square size={14} fill="currentColor" />
           </button>
         ) : (
-          <button type="submit" className={`send-btn ${canSend ? 'active' : 'disabled'}`} disabled={!canSend}>
+          <button type="submit" className={`send-btn ${canSend ? 'active' : 'disabled'}`} disabled={!canSend} title="Send" aria-label="Send">
             <ArrowUp size={16} strokeWidth={2.5} />
           </button>
         )}
