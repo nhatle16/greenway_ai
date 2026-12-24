@@ -2,9 +2,7 @@
 
 Greenway AI is an AI-powered agent application designed to search for and navigate the most optimal routes based on provided data. Built on top of **LangChain** and **LangGraph**, it utilizes stateful state management and tools to dynamically process environmental and routing parameters.
 
-> ⚠️ **Project Status**: Full-stack integration is currently in progress. While the standalone **frontend** and **backend** architectures have just been designed and built, their complete end-to-end integration is ongoing. 
->
-> Therefore, this guide focuses strictly on **local deployment** and running the core agent system using the **LangGraph CLI**, bypassing the current custom frontend or backend API implementations.
+> **Project Status**: A working prototype for local use. It has no login or rate limits yet, so don't put it online as is.
 
 ---
 
@@ -23,24 +21,18 @@ Greenway AI is an AI-powered agent application designed to search for and naviga
 Current project structure:
 ```text
 ├── README.md
-├── langgraph.json                     # LangGraph CLI configuration file defining graphs and environments
-├── main.py
-├── pyproject.toml                     # Project configuration file
-├── requirements.txt                   # Python package dependencies
-├── .gitignore
-└── src
-    ├── agent.py                       # Orchestrator agent definition
-    ├── prompts                        # Agents' prompts
-    │   └── root
-    │       └── system.md
-    ├── state.py                       # State schema
-    └── tools                          # Agent's custom tools
-        ├── __init__.py
-        ├── location_tools.py          # Geocoding & geographical tools
-        ├── search.py                  # Web search tools
-        ├── state_tools.py             # Agent state tools
-        ├── travel_tools.py            # Ground route & flight tools
-        └── weather_tools.py           # Weather forecast tools
+├── main.py                            # FastAPI backend used by the web app
+├── langgraph.json                     # LangGraph CLI configuration
+├── pyproject.toml                     # Python project and dependencies
+├── uv.lock                            # Exact dependency versions
+├── frontend                           # React web app: map and chatbot
+├── src
+│   ├── agent.py                       # Agent definition
+│   ├── state.py                       # State schema
+│   ├── prompts/root                   # Agent's prompts
+│   ├── tools                          # Agent's tools: routes, CO2, flights, weather, memory
+│   └── data                           # Saved conversations and facts (created on first run)
+└── tests                              # Backend tests
 ```
 ---
 
@@ -48,9 +40,8 @@ Current project structure:
 
 To run this application locally, ensure you have the following installed:
 
-1. **Python 3.10+** (Python 3.11 or 3.12 recommended)
-2. **Docker** (Required by the LangGraph CLI for local server hosting)
-3. **LangGraph CLI** (Used to build, run, and test the graphs locally)
+1. **[uv](https://docs.astral.sh/uv/)**, which also installs the right Python version for you
+2. **Node.js 22** or newer
 
 ---
 
@@ -63,29 +54,10 @@ git clone https://github.com/nhatle16/greenway_ai.git
 cd greenway_ai
 ```
 
-### 2. Set Up a Virtual Environment
-Create and activate a clean Python virtual environment:
+### 2. Install Dependencies
 ```bash
-# Create virtual environment
-python -m venv venv
-
-# Activate virtual environment
-# On macOS/Linux:
-source venv/bin/activate
-# On Windows (Command Prompt):
-venv\Scripts\activate
-# On Windows (PowerShell):
-.\venv\Scripts\Activate.ps1
-```
-
-### 3. Install Dependencies
-Install the required packages listed in `requirements.txt` with `pip`:
-```bash
-pip install -r requirements.txt
-```
-or with `uv`:
-```bash
-uv pip install -r requirements.txt
+uv sync --extra dev
+npm --prefix frontend install
 ```
 
 ---
@@ -95,18 +67,19 @@ uv pip install -r requirements.txt
 Create a `.env` file in the root directory of the project to configure your agent's API keys and environment variables:
 
 ```ini
-# Core LLM API Keys (depending on your configured provider, e.g., OpenAI or Anthropic)
-OPENAI_API_KEY=your_openai_api_key_here
-ANTHROPIC_API_KEY=your_anthropic_api_key_here
-GEMINI_API_KEY=your_gemini_api_key_here
+# Gemini through Google Cloud Vertex AI
+GOOGLE_GENAI_USE_VERTEXAI=true
+GOOGLE_CLOUD_PROJECT=your_google_cloud_project_id
+GOOGLE_CLOUD_LOCATION=global
+GOOGLE_APPLICATION_CREDENTIALS=/path/to/your/service-account.json
 
 # External Application API Keys
 TAVILY_API_KEY=your_tavily_api_key_here
 DUFFEL_API_KEY=your_duffel_api_key_here
 GOOGLE_MAPS_SERVER_KEY=your_google_maps_platform_api_key_here
 
-# LangSmith Tracing & Observability
-LANGCHAIN_TRACING_V2=true
+# LangSmith tracing (optional): set to true to record every chat, including what users type, in LangSmith
+LANGCHAIN_TRACING_V2=false
 LANGCHAIN_ENDPOINT=https://api.smith.langchain.com
 LANGCHAIN_API_KEY=your_langsmith_api_key_here
 LANGCHAIN_PROJECT=greenway_ai
@@ -120,14 +93,37 @@ You can get API keys from these links:
 - [LangSmith](https://smith.langchain.com)
 ---
 
+## Running the App
+
+Use two terminals, both starting in the project folder.
+
+Backend:
+```bash
+uv run uvicorn main:app --port 8000
+```
+
+Frontend:
+```bash
+npm --prefix frontend run dev
+```
+
+Then open http://localhost:5173.
+
+To run the backend tests:
+```bash
+uv run pytest
+```
+
+---
+
 ## Running with LangGraph CLI
 
-The LangGraph CLI reads the `langgraph.json` configuration to package and run your stateful graph locally [3].
+The LangGraph CLI reads the `langgraph.json` configuration to package and run your stateful graph locally. This is optional: it is for debugging the agent, and it doesn't use the web app or its saved memory.
 
 ### 1. Start the Local Development Server
 Launch the LangGraph development server using the following command:
 ```bash
-langgraph dev
+uv run langgraph dev
 ```
 *Note: If you are using an older version of the CLI, you can also use `langgraph up`.*
 
