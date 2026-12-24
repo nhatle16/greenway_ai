@@ -75,6 +75,8 @@ export function useChatStream() {
   }, []);
 
   const deleteSession = useCallback((threadId: string) => {
+    // shortcut: not retried, so the server keeps its copy if it is down right now; queue it if that matters
+    fetch(`/api/threads/${encodeURIComponent(threadId)}`, { method: 'DELETE' }).catch(() => {});
     setSessions(prev => {
       const filtered = prev.filter(s => s.id !== threadId);
       if (filtered.length === 0) {

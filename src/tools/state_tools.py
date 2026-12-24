@@ -1,5 +1,6 @@
 from langchain.messages import ToolMessage
 from langchain.tools import ToolRuntime, tool
+from langgraph.store.base import BaseStore
 from langgraph.types import Command
 
 from src.state import merge_trip
@@ -184,19 +185,26 @@ def save_user_fact(key: str, value: str, runtime: ToolRuntime) -> str:
 
 
 @tool
-def get_user_facts(runtime: ToolRuntime) -> dict:
-    """Retrieves all saved long-term facts for the current user."""
-    # Validate the provided context
-    context = runtime.context or {}
-    store = runtime.store
+def forget_user_fact(key: str, runtime: ToolRuntime) -> str:
+    """Deletes a saved long-term fact, by the exact key it is saved under."""
+    if runtime.store is None:
+        return "Unable to forget user fact: long-term memory is unavailable."
 
+    namespace = ("users", (runtime.context or {}).get("user_id", "default_user"))
+    if runtime.store.get(namespace, key) is None:
+        return f"No saved fact named '{key}'."
+
+    runtime.store.delete(namespace, key)
+    return f"Forgot '{key}'."
+
+
+async def load_facts(store: BaseStore | None, user_id: str) -> dict:
+    """All saved long-term facts for a user."""
     if store is None:
-        return {"error": "Long-term memory is unavailable."}
-
-    namespace = ("users", context.get("user_id", "default_user"))
+        return {}
 
     # shortcut: returns at most 100 facts, page with `offset` if users ever store more
-    items = store.search(namespace, limit=100)
+    items = await store.asearch(("users", user_id), limit=100)
 
     # Skip the legacy single "profile" item, which has no "value" field
     return {item.key: item.value["value"] for item in items if "value" in item.value}

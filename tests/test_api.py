@@ -10,6 +10,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.store.memory import InMemoryStore
 
 import main
+from src.agent import with_user_facts
 from src.state import AgentContext, AgentState
 from src.tools.state_tools import save_user_fact, update_user_profile
 
@@ -161,3 +162,51 @@ def test_compare_routes_errors(client, http):
     r = client.get("/api/routes/compare", params={"origin": "Nowhere", "destination": "B"})
     assert r.status_code == 404 and "Nowhere" in r.json()["detail"]
     assert client.get("/api/routes/compare", params={"origin": "", "destination": "B"}).status_code == 422
+
+
+def test_memory_survives_restart(monkeypatch, tmp_path):
+    """Each TestClient block is one server run on the same database file."""
+    prompts = []
+
+    class RecordingModel(FakeModel):
+        def _generate(self, messages, *args, **kwargs):
+            prompts.append(messages)
+            return super()._generate(messages, *args, **kwargs)
+
+    def server(*responses):
+        monkeypatch.setattr(main, "root_agent", create_agent(
+            model=RecordingModel(responses=list(responses)),
+            tools=[save_user_fact],
+            system_prompt="Base prompt",
+            state_schema=AgentState,
+            context_schema=AgentContext,
+            middleware=[with_user_facts],
+        ))
+        return TestClient(main.app)
+
+    monkeypatch.setattr(main, "agent", main.agent)  # put back after the test
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "new" / "memory.sqlite")
+
+    def chat(client, message, thread_id, user_id="alice"):
+        body = {"message": message, "thread_id": thread_id, "user_id": user_id}
+        assert client.post("/api/chat/sync", json=body).status_code == 200
+
+    with server(tool_call("save_user_fact", {"key": "diet", "value": "vegan"}), AIMessage("saved")) as client:
+        chat(client, "I'm vegan", "t1")
+    assert "None saved yet." in prompts[0][0].text
+
+    with server(AIMessage("hello")) as client:
+        prompts.clear()
+        chat(client, "new chat", "t2")
+        chat(client, "same chat", "t1")
+        chat(client, "someone else", "t3", user_id="bob")
+        new_chat, same_chat, other_user = prompts
+        assert '{"diet": "vegan"}' in new_chat[0].text
+        assert [m.text for m in same_chat if m.type == "human"] == ["I'm vegan", "same chat"]
+        assert "None saved yet." in other_user[0].text
+
+        assert client.delete("/api/threads/t1").status_code == 204
+        prompts.clear()
+        chat(client, "after delete", "t1")
+        assert [m.text for m in prompts[0] if m.type == "human"] == ["after delete"]
+        assert client.get("/api/threads/t1/state", params={"user_id": "alice"}).json()["facts"] == {"diet": "vegan"}

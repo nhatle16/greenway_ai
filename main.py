@@ -1,33 +1,56 @@
 import asyncio
 import json
 import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
 from uuid import uuid4
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.store.memory import InMemoryStore
+from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+from langgraph.store.sqlite.aio import AsyncSqliteStore
 from langgraph.types import Command
 from pydantic import BaseModel, Field
 
 from src.agent import root_agent
 from src.tools.carbon import _compare_impl
+from src.tools.state_tools import load_facts
 
 # Load environment variables from .env file
 load_dotenv()
 
 logger = logging.getLogger(__name__)
 
-# `langgraph dev` supplies its own persistence, so only the FastAPI copy gets one
-# shortcut: in-memory, so threads and facts are lost on restart; use a SQLite/Postgres saver and store to keep them
-agent = root_agent.copy(update={"checkpointer": InMemorySaver(), "store": InMemoryStore()})
+# Conversations and long-term facts; git ignores it
+# shortcut: one file for one server, and old conversations are never pruned; use Postgres when running several servers
+DB_PATH = Path(__file__).parent / "src" / "data" / "memory.sqlite"
+
+agent = root_agent
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Open the memory database while the server runs."""
+    global agent
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    async with (
+        AsyncSqliteSaver.from_conn_string(str(DB_PATH)) as checkpointer,
+        AsyncSqliteStore.from_conn_string(str(DB_PATH)) as store,
+    ):
+        await checkpointer.setup()
+        await store.setup()
+        # `langgraph dev` supplies its own persistence, so only the FastAPI copy gets this one
+        agent = root_agent.copy(update={"checkpointer": checkpointer, "store": store})
+        yield
+
 
 # Initialize the FastAPI application
 app = FastAPI(
     title="Greenway AI Agent API",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan,
 )
 
 # Add CORS Middleware to allow requests from local frontend clients
@@ -79,12 +102,16 @@ async def thread_state(thread_id: str, user_id: str = Query(default="default_use
     """Trip panel data: the thread's trip context plus the user's long-term facts."""
     snapshot = await agent.aget_state({"configurable": {"thread_id": thread_id}})
     values = snapshot.values or {}
-    # shortcut: returns at most 100 facts, same cap as get_user_facts
-    items = await agent.store.asearch(("users", user_id), limit=100)
     return {
         **{key: values.get(key) for key in ("user_location", "preferences", "active_trip", "weather_context")},
-        "facts": {item.key: item.value["value"] for item in items if "value" in item.value},
+        "facts": await load_facts(agent.store, user_id),
     }
+
+
+@app.delete("/api/threads/{thread_id}", status_code=204)
+async def delete_thread(thread_id: str) -> None:
+    """Erase a conversation from disk. Long-term facts stay."""
+    await agent.checkpointer.adelete_thread(thread_id)
 
 
 @app.post("/api/chat/sync")

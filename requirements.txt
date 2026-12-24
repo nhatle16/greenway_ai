@@ -1,6 +1,7 @@
 langchain
 langgraph
 langgraph-cli[inmem]
+langgraph-checkpoint-sqlite
 langchain-google-genai
 python-dotenv
 requests

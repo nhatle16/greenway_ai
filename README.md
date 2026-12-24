@@ -13,6 +13,7 @@ Greenway AI is an AI-powered agent application designed to search for and naviga
 - **Stateful Routing Agent**: Leverages LangChain for complex, stateful multi-turn routing decisions.
 - **Dynamic Data Tools**: Uses Model Context Protocol (MCP) and LangChain tools to integrate external data.
 - **Optimal Route Navigation**: Evaluates input parameters to compute the most optimal route.
+- **Long-Term Memory**: The FastAPI server keeps conversations and facts about each user in `src/data/memory.sqlite`. Stop the server and delete `src/data/memory.sqlite*` to reset it.
 - **Local Visualization & Debugging**: Fully compatible with LangGraph Studio for interactive graph visualization.
 
 ---

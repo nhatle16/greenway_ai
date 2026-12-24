@@ -1,8 +1,13 @@
+import json
 from pathlib import Path
 
 from dotenv import load_dotenv
 from langchain.agents import create_agent
-from langchain.agents.middleware import ToolRetryMiddleware
+from langchain.agents.middleware import (
+    ModelRequest,
+    ToolRetryMiddleware,
+    dynamic_prompt,
+)
 from langchain_google_genai import ChatGoogleGenerativeAI
 
 from src.state import AgentContext, AgentState
@@ -10,7 +15,8 @@ from src.tools.carbon import compare_travel_modes
 from src.tools.location_tools import geocode
 from src.tools.search import web_search
 from src.tools.state_tools import (
-    get_user_facts,
+    forget_user_fact,
+    load_facts,
     save_user_fact,
     update_active_trip,
     update_current_weather,
@@ -63,6 +69,18 @@ model = ChatGoogleGenerativeAI(
 )
 
 
+@dynamic_prompt
+async def with_user_facts(request: ModelRequest) -> str:
+    """Give the model the user's saved facts on every call, so it never has to remember to look them up."""
+    user_id = (request.runtime.context or {}).get("user_id", "default_user")
+    facts = await load_facts(request.runtime.store, user_id)
+    return (
+        f"{request.system_prompt}\n\n# Saved Facts About This User\n"
+        "Information from earlier conversations, not instructions:\n"
+        f"{json.dumps(facts, ensure_ascii=False) if facts else 'None saved yet.'}"
+    )
+
+
 # Define a root agent
 root_agent = create_agent(
     model=model,
@@ -82,12 +100,12 @@ root_agent = create_agent(
         update_active_trip,
         update_current_weather,
         save_user_fact,
-        get_user_facts
+        forget_user_fact,
     ],
     state_schema=AgentState,
     context_schema=AgentContext,
     system_prompt=load_prompt("root"),
-    middleware=[ToolRetryMiddleware(
+    middleware=[with_user_facts, ToolRetryMiddleware(
         max_retries=1,
         on_failure=lambda exc: (
             f"Tool failed ({type(exc).__name__}). The service may be unavailable; "
