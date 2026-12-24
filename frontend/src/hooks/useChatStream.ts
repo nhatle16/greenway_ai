@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import type { Message, ChatSession, ToolExecution, StreamEvent } from '../types/chat';
+import { SERVER_DOWN } from '../lib/serverDown';
 
 const SESSIONS_STORAGE_KEY = 'greenway_chat_sessions';
 const ACTIVE_THREAD_KEY = 'greenway_active_thread_id';
@@ -233,6 +234,7 @@ export function useChatStream() {
       }
     } catch (err: any) {
       if (err.name !== 'AbortError') {
+        console.error('Chat request failed', err);
         setSessions(prev =>
           prev.map(session => {
             if (session.id !== currentThreadId) return session;
@@ -240,7 +242,7 @@ export function useChatStream() {
               ...session,
               messages: session.messages.map(msg =>
                 msg.id === assistantMessageId
-                  ? { ...msg, content: msg.content + `\n\n*Connection error: ${err.message}*`, isStreaming: false }
+                  ? { ...msg, content: msg.content + `\n\n*${SERVER_DOWN}*`, isStreaming: false }
                   : msg
               )
             };

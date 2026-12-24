@@ -4,6 +4,7 @@ import { MODES, formatMinutes, placeName, type ThreadState, type TripOption } fr
 import { OptionList } from './OptionList';
 import { RouteMap } from './RouteMap';
 import { TripInfo } from './TripInfo';
+import { SERVER_DOWN } from '../lib/serverDown';
 
 type Point = { lat: number; lng: number; name: string };
 type Shown = { from: Point; to: Point; options: TripOption[] };
@@ -68,7 +69,7 @@ export const MapView: React.FC<MapViewProps> = ({ state, chatOpen, onRouteChange
       const r = await fetch(`/api/routes/compare?${new URLSearchParams({ origin, destination })}`).catch(() => null);
       // No JSON means the backend is down or crashed: the proxy's 502 and the server's 500 aren't JSON
       const body = await r?.json().catch(() => null);
-      if (!r || !body) throw new Error("Can't reach the Greenway server right now. Please try again in a moment.");
+      if (!r || !body) throw new Error(SERVER_DOWN);
       if (!r.ok) throw new Error(typeof body.detail === 'string' ? body.detail : 'Enter both places.');
       setResult({
         from: { ...body.origin_point, name: body.origin },
